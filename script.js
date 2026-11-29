@@ -129,21 +129,82 @@ function toggleWishlist(id) {
 }
 
 // ---------- Search ----------
+function runSearch(query) {
+  const q = query.trim().toLowerCase();
+  const section = $('search-results-section');
+
+  if (!q) {
+    section.classList.add('hidden');
+    return;
+  }
+
+  const matches = products.filter(p => p.name.toLowerCase().includes(q));
+  $('search-results-title').textContent = `Search results for "${query.trim()}" (${matches.length})`;
+  $('search-results').innerHTML = matches.length
+    ? matches.map(productCard).join('')
+    : '<p class="col-span-full text-center text-gray-500 py-8">No products found. Try a different name.</p>';
+
+  section.classList.remove('hidden');
+  section.scrollIntoView({ behavior: 'smooth' });
+}
+
 function setupSearch() {
   const input = $('search-input');
+  const mobileInput = $('mobile-search-input');
   const box = $('search-suggestions');
   const list = $('suggestion-list');
 
+  // Live suggestions while typing
   input.addEventListener('input', () => {
     const q = input.value.trim().toLowerCase();
-    if (!q) return box.classList.add('hidden');
-    const matches = products.filter(p => p.name.toLowerCase().includes(q));
+    if (!q) {
+      box.classList.add('hidden');
+      runSearch('');
+      return;
+    }
+    const matches = products.filter(p => p.name.toLowerCase().includes(q)).slice(0, 5);
     list.innerHTML = matches.length
-      ? matches.map(p => `<li class="px-4 py-2 hover:bg-gray-700 cursor-pointer" onclick="addToCart(${p.id})">${p.name} - $${p.price}</li>`).join('')
+      ? matches.map(p => `<li class="px-4 py-2 hover:bg-gray-700 cursor-pointer" data-name="${p.name}">${p.name}</li>`).join('')
       : '<li class="px-4 py-2 text-gray-400">No results</li>';
     box.classList.remove('hidden');
   });
 
+  // Clicking a suggestion runs the search
+  list.addEventListener('click', e => {
+    const li = e.target.closest('li[data-name]');
+    if (!li) return;
+    input.value = li.dataset.name;
+    box.classList.add('hidden');
+    runSearch(input.value);
+  });
+
+  // Enter key (desktop)
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      box.classList.add('hidden');
+      runSearch(input.value);
+    }
+  });
+
+  // Search button
+  $('search-btn').addEventListener('click', () => {
+    box.classList.add('hidden');
+    runSearch(input.value);
+  });
+
+  // Mobile search
+  mobileInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') runSearch(mobileInput.value);
+  });
+
+  // Clear button
+  $('clear-search').addEventListener('click', () => {
+    input.value = '';
+    mobileInput.value = '';
+    runSearch('');
+  });
+
+  // Close suggestions when clicking elsewhere
   document.addEventListener('click', e => {
     if (!box.contains(e.target) && e.target !== input) box.classList.add('hidden');
   });
